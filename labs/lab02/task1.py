@@ -268,7 +268,8 @@ def run_demo():
 
     print("\n--- Таймаут сеансу ---")
     # щоб не чекати 15 хвилин, зсуваємо час останньої активності назад
-    account.session.last_activity -= timedelta(seconds=SESSION_TIMEOUT + 1)
+    if account.session is not None:
+        account.session.last_activity -= timedelta(seconds=SESSION_TIMEOUT + 1)
     print("Автентифікований:", account.is_authenticated())
     print(account)
 

@@ -8,22 +8,21 @@ import csv
 import hashlib
 import json
 import os
+import sys
 from datetime import datetime, timezone
 from functools import wraps
 
-# ВАРІАНТ (підставити власні значення)
-import sys
-
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 
+# ВАРІАНТ (підставити власні значення)
 try:
     from shared.student import VARIANT_NUMBER
 except ImportError:
     VARIANT_NUMBER = 8  # Варіант 8
 
 PERSONAL_SALT = str(VARIANT_NUMBER).zfill(5)  # "00008" для варіанту 8
-HASH_ALGORITHM = "sha256"                     # Варіант 8: sha256
-MIN_PASSWORD_LENGTH = 11                      # Варіант 8: мінімальна довжина 11
+HASH_ALGORITHM = "sha256"  # Варіант 8: sha256
+MIN_PASSWORD_LENGTH = 11  # Варіант 8: мінімальна довжина 11
 
 DATA_DIR = os.path.join("labs", "lab01", "data")
 USERS_CSV_PATH = os.path.join(DATA_DIR, "users.csv")
@@ -33,7 +32,6 @@ LOG_JSON_PATH = os.path.join(DATA_DIR, "log.json")
 # Власні винятки
 class ValidationError(Exception):
     """Викликається, коли пароль не проходить власну валідацію (напр. довжина)."""
-    pass
 
 
 # 1. Хешування
@@ -52,7 +50,7 @@ def generate_hash(password: str, salt: str = "00000") -> str:
             f"Пароль занадто короткий: мінімальна довжина — {MIN_PASSWORD_LENGTH} символів."
         )
 
-    raw = f"{password}{salt}".encode("utf-8")
+    raw = f"{password}{salt}".encode()
     hasher = hashlib.new(HASH_ALGORITHM)
     hasher.update(raw)
     return hasher.hexdigest()
@@ -103,7 +101,7 @@ def create_users(users_list) -> None:
 
     except PermissionError as e:
         print(f"Помилка доступу під час запису CSV: {e}")
-    except IOError as e:
+    except OSError as e:
         print(f"Помилка вводу/виводу під час запису CSV: {e}")
 
 
@@ -121,7 +119,7 @@ def read_users_db() -> list:
         print(f"Файл бази даних не знайдено: {e}")
     except PermissionError as e:
         print(f"Немає доступу до файлу бази даних: {e}")
-    except IOError as e:
+    except OSError as e:
         print(f"Помилка вводу/виводу під час читання CSV: {e}")
 
     return users_db
@@ -150,13 +148,16 @@ def log_event(func):
     {"event": "login", "user": ..., "result": "success"/"failure",
      "timestamp": "...", "args": [...], "kwargs": {...}}
     """
+
     @wraps(func)
     def wrapper(*args, **kwargs):
         username = args[0] if args else kwargs.get("username", "")
         # Для логу беремо лише логін/пароль (username, password), не службові
         # параметри на кшталт users_db, щоб log.json лишався компактним.
         loggable_args = args[:2]
-        loggable_kwargs = {k: v for k, v in kwargs.items() if k in ("username", "password")}
+        loggable_kwargs = {
+            k: v for k, v in kwargs.items() if k in ("username", "password")
+        }
 
         result = "failure"
         try:
@@ -171,7 +172,9 @@ def log_event(func):
                 "event": "login",
                 "user": username,
                 "result": result,
-                "timestamp": datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M:%S"),
+                "timestamp": datetime.now(timezone.utc)
+                .astimezone()
+                .strftime("%Y-%m-%d %H:%M:%S"),
                 "args": [str(a) for a in loggable_args],
                 "kwargs": {k: str(v) for k, v in loggable_kwargs.items()},
             }
@@ -192,7 +195,7 @@ def _append_log_entry(entry: dict) -> None:
                     content = f.read().strip()
                     if content:
                         logs = json.loads(content)
-            except (json.JSONDecodeError, IOError):
+            except (OSError, json.JSONDecodeError):
                 logs = []
 
         logs.append(entry)
@@ -202,7 +205,7 @@ def _append_log_entry(entry: dict) -> None:
 
     except PermissionError as e:
         print(f"Помилка доступу під час запису у log.json: {e}")
-    except IOError as e:
+    except OSError as e:
         print(f"Помилка вводу/виводу під час запису у log.json: {e}")
 
 
@@ -254,7 +257,7 @@ def main():
         ("artem", "Passw0rd!2024"),  # правильний пароль
         ("artem", "wrongpassword"),  # неправильний пароль
         ("no_such_user", "abc12345678"),  # неіснуючий користувач
-        ("", ""),                    # порожні дані -> ValueError
+        ("", ""),  # порожні дані -> ValueError
     ]
 
     for username, password in test_attempts:
@@ -277,7 +280,7 @@ if __name__ == "__main__":
         print(f"Файл не знайдено: {e}")
     except PermissionError as e:
         print(f"Немає прав доступу: {e}")
-    except IOError as e:
+    except OSError as e:
         print(f"Помилка вводу/виводу: {e}")
     except ValidationError as e:
         print(f"Помилка валідації: {e}")

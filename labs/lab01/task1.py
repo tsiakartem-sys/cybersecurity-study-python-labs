@@ -80,14 +80,14 @@ def evaluate_password(password, criteria, forbidden_passwords, passwords_list):
 
     all_criteria_met = len(password) >= min_length and all(required_checks)
 
-    # -- Сильний / Дуже сильний 
+    # -- Сильний / Дуже сильний
     if all_criteria_met:
         is_unique = passwords_list.count(password) == 1
         if len(password) >= min_length + 4 and is_unique:
             return "Дуже сильний"
         return "Сильний"
 
-    # -- Середній / Слабкий 
+    # -- Середній / Слабкий
     # Групи символів: цифра, велика літера, спецсимвол, мала літера.
     groups_satisfied = sum([has_digit, has_upper, has_special, has_lower])
 
@@ -135,8 +135,10 @@ def main():
     print()
 
     duplicated_indices = add_duplicate_passwords(passwords)
-    print(f"Індекси, обрані для дублювання (імітація повторного використання): "
-          f"{duplicated_indices}")
+    print(
+        f"Індекси, обрані для дублювання (імітація повторного використання): "
+        f"{duplicated_indices}"
+    )
     print("Список паролів після додавання дублікатів:")
     print(passwords)
     print()

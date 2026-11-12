@@ -78,7 +78,10 @@ def _fetch_record(connection: sqlite3.Connection, record_id: int) -> Row:
 def _insert_record(connection: sqlite3.Connection, record: Row) -> int:
     _ensure_category_exists(connection, record["category_id"])
     _ensure_code_is_free(connection, record["code"])
-    return connection.execute(RECORD_INSERT, record).lastrowid
+    record_id = connection.execute(RECORD_INSERT, record).lastrowid
+    if record_id is None:
+        raise sqlite3.DatabaseError("INSERT не повернув id нового запису")
+    return record_id
 
 
 # --- Категорії ---
