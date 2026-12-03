@@ -264,6 +264,7 @@ def test_http_error_shows_status_but_not_body_or_key(monkeypatch, capsys):
     monkeypatch.setenv("NVD_API_KEY", "fake-key-123")
     response = Mock(spec=requests.Response)
     response.status_code = 404
+    response.headers = {"Content-Type": "text/html"}
     response.text = "<html>secret body</html>"
     response.raise_for_status.side_effect = requests.HTTPError(
         "404 Client Error: secret body for url ...fake-key-123", response=response
@@ -278,6 +279,29 @@ def test_http_error_shows_status_but_not_body_or_key(monkeypatch, capsys):
     assert "404" in err
     assert "secret body" not in err
     assert "fake-key-123" not in err
+
+
+def test_invalid_api_key_is_reported(monkeypatch, capsys):
+    # так NVD відповідає на недійсний ключ: 404 і заголовок message
+    monkeypatch.setenv("NVD_API_KEY", "1234")
+    response = Mock(spec=requests.Response)
+    response.status_code = 404
+    response.headers = {"message": "Invalid apiKey."}
+    response.raise_for_status.side_effect = requests.HTTPError(
+        "404 Client Error", response=response
+    )
+    fake_get = Mock(return_value=response)
+    monkeypatch.setattr(api_client.requests, "get", fake_get)
+
+    code = main.main(["--cve", CVE_ID])
+
+    out, err = capsys.readouterr()
+    assert code == 1
+    assert out == ""
+    assert "404" in err
+    assert "NVD_API_KEY" in err
+    assert "1234" not in err  # значення ключа не виводиться
+    assert fake_get.call_args.kwargs["headers"]["apiKey"] == "1234"
 
 
 def test_unexpected_status_exits_one(monkeypatch, capsys):

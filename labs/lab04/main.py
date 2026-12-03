@@ -104,8 +104,14 @@ def _fetch_remote(cve_id: str) -> object:
         ) from None
     except requests.exceptions.HTTPError as exc:
         # лише код статусу, без тіла відповіді
-        status = exc.response.status_code if exc.response is not None else "невідомий"
-        raise SourceError(f"NVD повернув HTTP-помилку, статус {status}") from None
+        response = exc.response
+        status = response.status_code if response is not None else "невідомий"
+        hint = ""
+        # NVD на недійсний ключ відповідає 404 із заголовком message: Invalid apiKey.
+        nvd_message = response.headers.get("message") if response is not None else None
+        if isinstance(nvd_message, str) and "apikey" in nvd_message.lower():
+            hint = "; NVD відхилив ключ API - перевірте змінну NVD_API_KEY"
+        raise SourceError(f"NVD повернув HTTP-помилку, статус {status}{hint}") from None
     except api_client.UnexpectedStatusError as exc:
         raise SourceError(
             f"NVD повернув неочікуваний HTTP-статус {exc.status_code} (очікувався 200)"
